@@ -47,6 +47,12 @@ input:focus{border-color:#7fb4ff}
 .bub,.zone{transition:opacity .35s}
 .lab{font:italic 700 54px Georgia,serif;text-anchor:middle;pointer-events:none;letter-spacing:.04em;transition:opacity .4s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#links line{stroke:#cfd6ee;stroke-opacity:.3;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none;transition:stroke-opacity .3s}
+#links line.hl{stroke:#fff;stroke-opacity:.95;stroke-width:1.6}
+.g{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px;margin:4px 0;font-size:12px;color:#c9cde0}
+.seg{display:flex;gap:3px}.seg i{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.1)}.seg i.f{background:var(--gc,#2fd8ff)}
+.stars{font-size:24px;letter-spacing:3px;color:#ffc247;margin-bottom:10px}.stars .o{color:rgba(255,255,255,.2)}.stars small{font-size:13px;color:var(--mute);letter-spacing:0;margin-left:4px}
+#cs{margin-bottom:14px}
 </style>
 </head>
 <body>
@@ -61,7 +67,7 @@ input:focus{border-color:#7fb4ff}
 <feMerge><feMergeNode in="fill"/><feMergeNode in="ring"/></feMerge>
 </filter>
 </defs>
-<g id="vp"><g id="zones"></g><g id="labs"></g><g id="bubs"></g></g>
+<g id="vp"><g id="zones"></g><g id="labs"></g><g id="links"></g><g id="bubs"></g></g>
 </svg>
 
 <div class="top">
@@ -71,120 +77,234 @@ input:focus{border-color:#7fb4ff}
 </div>
 <div class="zoom"><button class="zb" id="zi" aria-label="Zoom avant">+</button><button class="zb" id="zo" aria-label="Zoom arrière">−</button><button class="zb" id="zr" aria-label="Recentrer la carte">⌂</button></div>
 <div id="hint">Glissez pour explorer · molette ou pincement pour zoomer</div>
-<aside id="card" aria-live="polite"><button id="x" aria-label="Fermer la fiche">×</button><h2 id="cn"></h2><div class="tags" id="ct"></div><p id="cd"></p><h3>Dans le même univers</h3><div class="rel" id="cr"></div></aside>
+<aside id="card" aria-live="polite"><button id="x" aria-label="Fermer la fiche">×</button><h2 id="cn"></h2><div class="tags" id="ct"></div><div id="cs"></div><h3 id="ch">Collaborations</h3><div class="rel" id="cr"></div></aside>
 
 <script>
-/* ===== DONNÉES : modifiez ici pour mettre à jour la carte ===== */
-// Genres : code → [nom, couleur, position x, position y sur la carte]
-const GENRES={
- me:["Métal","#8795b8",300,430], ro:["Rock","#ff5d6c",680,520], fo:["Folk","#c9a66b",520,920],
- po:["Pop","#ff7ad9",1060,700], el:["Électro","#2fd8ff",1420,470], hh:["Hip-hop","#ffc247",1450,960],
- so:["Soul & Funk","#ff8a3d",1130,1070], ja:["Jazz","#a56bff",800,1190], re:["Reggae","#5fe36f",1800,760]
-};
-// Artistes : "Nom|codes des genres|description"
-const DATA=[
-"Led Zeppelin|rome|Quatuor britannique qui a posé les bases du hard rock dans les années 1970.",
-"Pink Floyd|ro|Rock progressif et planant, connu pour ses albums-concepts et ses concerts spectaculaires.",
-"Nirvana|ro|Groupe grunge de Seattle mené par Kurt Cobain, voix d’une génération dans les années 1990.",
-"The Beatles|ropo|Les quatre de Liverpool, qui ont réinventé la pop et l’art du studio.",
-"Radiohead|roel|Rock d’Oxford de plus en plus électronique, entre mélancolie et expérimentation.",
-"Queen|ropo|Emmené par Freddie Mercury, un rock flamboyant et des hymnes de stade.",
-"Arctic Monkeys|ro|Rock de Sheffield, nerveux et piquant, devenu une référence des années 2000.",
-"Muse|roel|Rock grandiloquent mêlant guitares, synthés et envolées dramatiques.",
-"The Police|rore|Rock new wave porté par des rythmes reggae et la voix de Sting.",
-"Metallica|me|Pionniers du thrash metal américain, riffs rapides et albums cultes.",
-"Black Sabbath|mero|Inventeurs du heavy metal, avec Ozzy Osbourne au chant.",
-"Gojira|me|Metal français aux textes écologistes, reconnu dans le monde entier.",
-"Iron Maiden|me|Heavy metal britannique, ses mascottes et ses duels de guitares.",
-"Rammstein|meel|Metal industriel allemand, riffs lourds, claviers et scène pyrotechnique.",
-"Michael Jackson|poso|Le « Roi de la pop » : Thriller, danse et productions impeccables.",
-"Madonna|poel|Reine de la pop qui se réinvente à chaque décennie, de la dance au club.",
-"Dua Lipa|poel|Pop dansante nourrie de disco et d’électro, tubes de stade.",
-"Taylor Swift|pofo|Auteure-compositrice partie de la country-folk vers une pop mondiale.",
-"Billie Eilish|poel|Pop sombre et chuchotée, produite avec son frère Finneas.",
-"Stromae|poel|Chanson et électro belges aux textes lucides sur les maux du quotidien.",
-"Angèle|po|Pop francophone malicieuse, entre humour et confidences.",
-"Rihanna|pohh|Icône pop venue de la Barbade, de la dance au r’n’b urbain.",
-"Daft Punk|el|Duo français en casques de robots, figures de la French Touch.",
-"Justice|el|Duo parisien à l’électro saturée, héritier de la French Touch.",
-"Kraftwerk|el|Pionniers allemands de la musique électronique dès les années 1970.",
-"Aphex Twin|el|Compositeur britannique d’IDM, entre ambient et rythmes déstructurés.",
-"Jean-Michel Jarre|el|Maître des synthétiseurs et des concerts monumentaux, dont Oxygène.",
-"Disclosure|elpo|Duo anglais de house mélodique et de pop de club.",
-"Kendrick Lamar|hh|Rappeur de Compton, narrateur de l’Amérique contemporaine, prix Pulitzer 2018.",
-"Eminem|hh|Rappeur de Detroit à la technique de flow hors norme.",
-"MC Solaar|hhja|Rap français poétique, aux rythmes jazzy et aux jeux de mots.",
-"Kanye West|hhso|Producteur et rappeur qui a samplé la soul pour redéfinir le hip-hop.",
-"Jay-Z|hh|Rappeur new-yorkais devenu entrepreneur de la culture hip-hop.",
-"Nekfeu|hh|Rappeur français introspectif, ancien membre du collectif 1995.",
-"Tupac Shakur|hh|Poète du rap de la côte ouest, voix engagée des années 1990.",
-"Aretha Franklin|so|La « Reine de la soul », voix puissante issue du gospel.",
-"Stevie Wonder|sopoja|Prodige de Motown, multi-instrumentiste aux harmonies inventives.",
-"James Brown|so|Parrain du funk, scène survoltée et rythmiques syncopées.",
-"Marvin Gaye|so|Voix veloutée de Motown, de What’s Going On à Sexual Healing.",
-"Prince|soporo|Génie de Minneapolis mêlant funk, pop et rock en un son unique.",
-"Amy Winehouse|soja|Voix rétro et blessée, entre soul sixties et jazz.",
-"Miles Davis|ja|Trompettiste qui a transformé le jazz à chaque décennie, de Kind of Blue à la fusion.",
-"John Coltrane|ja|Saxophoniste spirituel et virtuose, auteur de A Love Supreme.",
-"Nina Simone|jaso|Pianiste et chanteuse engagée, voix grave entre jazz, soul et blues.",
-"Ella Fitzgerald|ja|« First Lady of Song », reine du scat et des grands standards.",
-"Herbie Hancock|jasoel|Pianiste qui a mené le jazz vers le funk et les synthés.",
-"Django Reinhardt|jafo|Guitariste manouche, inventeur du jazz manouche.",
-"Norah Jones|jafopo|Jazz feutré et country-pop, voix douce venue de New York.",
-"Bob Dylan|foro|Auteur-compositeur qui a élevé la chanson folk au rang de poésie.",
-"Joni Mitchell|foja|Voix et accordages uniques, entre folk intime et jazz libre.",
-"Simon & Garfunkel|fopo|Duo new-yorkais aux harmonies vocales fines et aux textes soignés.",
-"Johnny Cash|foro|« Homme en noir », entre country, folk et rock des origines.",
-"Nick Drake|fo|Folk britannique tout en retenue, culte après sa disparition.",
-"Fleet Foxes|fo|Folk de Seattle aux harmonies vocales amples et lumineuses.",
-"Bob Marley|re|Figure mondiale du reggae, messages de paix et d’unité.",
-"Peter Tosh|re|Membre des Wailers, reggae militant et intransigeant.",
-"Damian Marley|rehh|Fils de Bob, il mêle reggae et hip-hop.",
-"Sean Paul|rehhpo|Voix du dancehall jamaïcain, tubes mondiaux dans les années 2000.",
-"Tiken Jah Fakoly|re|Reggae ivoirien engagé, voix de l’Afrique de l’Ouest."
-].map(l=>{const [n,g,d]=l.split("|");return{n,g:g.match(/../g),d}});
+/* ===== DONNÉES : copiez vos lignes depuis Excel (colonnes A à M) et collez-les ici ===== */
+const TSV=`Artiste	Autres artistes associés	Style prédominant	Tribe	Acide	Psytrance	Hardtechno	Trance	Bounce	Groove	Minimal	Dark	Note globale
+Funk Tribu	"• Odymel
+• DJ Heartstring
+• Bad Boombox"	Trance	0	0	0	0	2	1	0	0	0	1
+Odymel	"• Funk Tribu
+• Fenrick
+• Durdenhauer"	test 1	0	0	0	0	2	1	0	0	0	3
+Mischluft	• David Löhlein	test 2	0	0	0	0	2	1	0	0	0	1
+Noimage		Trance	0	0	0	0	2	2	0	0	0	1
+L.ZWO		Trance	0	0	0	0	2	2	0	0	0	1
+Marlon Hoffstadt	"• KI/KI
+• MALUGI"	Trance	0	0	0	0	2	1	0	0	0	1
+KI/KI	• Marlon Hoffstadt	Trance	0	1	0	0	2	0	0	0	0	1
+Anetha		Trance	0	0	0	0	1	1	1	0	1	2
+Adrian Mills		Bounce	0	0	0	0	0	3	0	0	0	0
+Durdenhauer	• Odymel	Trance										
+Bad Boombox	• Funk Tribu	Trance	0	0	0	0	2	2	0	0	0	1
+Fenrick	• Odymel	Trance										
+ALT8												
+Eskha												
+DJ Caline												
+Narciss	• MRD	Trance	0	0	0	0	1	0	0	0	0	0
+MRD	"• Narciss
+• TDJ"	Trance										
+TDJ	"• MRD
+• DJ Heartstring"	Trance										
+DJ Heartstring	"• Funk Tribu
+• TDJ"	Trance										
+MALUGI	• Marlon Hoffstadt	Trance										
+Jaess		Trance										
+Janis Zielenski		Trance										
+Upper90		Trance										
+Testpress		Trance										
+Grand V		Trance										
+LB aka LABAT		Trance										
+Datsko		Trance										
+Eargasm God		Trance	0	0	0	0	3	0	0	0	0	2
+Maurer												
+Pegassi		Trance										
+Siimon		Trance										
+Luka		Trance										
+Panteros 666		Trance										
+DJ Traytex		Trance										
+Luzkan		Trance										
+Droplex												
+Andreew												
+Dubfire	• Julian Jeweil											
+Mateo!												
+Christian Craken												
+Julian Jeweil	• Dubfire											
+Sam Paganini	• Boris Brejcha											
+Boris Brejcha	• Sam Paganini											
+Dusty Kid												
+Ana Schneider												
+Hadone												
+Luigi Madonna												
+Theus Mago												
+Popof												
+Kalkbrenner	• Pig&Dan											
+Acid Arab												
+Ann Clue												
+Loco & Jam												
+Pig&Dan	• Kalkbrenner											
+Chlär												
+Anné			0	0	0	0	0	0	3	0	1	3
+Alpha Tracks												
+Alarico												
+Gabriella Vergilov												
+Kuss												
+Mac Declos												
+Rove Ranger	• David Löhlein		0	0	0	0	0	1	1	1	0	2
+David Löhlein	"• Mischluft
+• Nina Kraviz
+• Rove Ranger"		0	0	0	0	2	1	0	0	1	2
+SHDW												
+UR Trax												
+X-Alox												
+Nina Kraviz	"• David Löhlein
+• Indira Paganotto"											
+Mor Elian												
+Sina XX												
+Zbrah												
+Aadja												
+D.Dan												
+Phase O'Matic												
+Dubyshkin												
+Astrix	"• Vini Vici
+• Ace Ventura
+• Rising Dust"											
+Ace Ventura	• Astrix											
+Vini Vici	• Astrix											
+Psysex												
+Vegas												
+Rising Dust	• Astrix											
+Goasia												
+Infected Mushroom												
+Skone			1	1	0	0	0	0	0	0	0	0
+Le Wansky			1	0	1	0	0	0	0	0	0	1
+Krl MX			0	0	0	2	1	0	0	0	0	2
+Mon Qalamari												
+Boards of Canada												
+Ponky												
+Nick Curly												
+Robert Hood												
+2000 and One												
+Crazy P												
+Curbi												
+PointKom												
+Ling Ling												
+Gehlektek			3	1	0	0	0	0	0	0	0	3
+Raresh Rush												
+Status Zero												
+Moving Still												
+Paula Tape												
+Colin Benders												
+Dionigi												
+Dr Rubinstein												
+UFO95												
+Lacchesi												
+Umbraid												
+Indira Paganotto	• Nina Kraviz											
+Wasserman												
+Randomer												
+Hi-Gate												
+Wooka												
+Inland Knights												
+Mochakk												
+Rafael												
+Man/Ipulate												
+Sam Quealy												
+Citizen Kain												
+Ilija Djokovic												
+Anyma												
+Chris Avantgarde												
+Nico Moreno	"• Sara Landry
+• Holy Priest"											
+Holy Priest	• Nico Moreno	Hardtechno	0	0	0	3	0	0	0	0	0	1
+Shlømo	• Sara Landry											
+Sara Landry	"• Nico Moreno
+• Shlømo"											
+Creeds												
+Basswell												
+Lily Palmer												
+Teletech												
+`;
 /* ===== FIN DES DONNÉES ===== */
 
-const NS="http://www.w3.org/2000/svg",W=2100,H=1450;
+const NC="Non classé",NS="http://www.w3.org/2000/svg",W=3000,H=2100;
+const PAL=["#ff5d6c","#2fd8ff","#ffc247","#a56bff","#5fe36f","#ff7ad9","#ff8a3d","#4d86ff"];
 const $=id=>document.getElementById(id);
 const mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
-const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const svg=$("map"),vp=$("vp");
 
-/* Mise en page : chaque artiste se place entre ses genres, puis les bulles se repoussent */
-let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+/* Lecture du tableau collé depuis Excel */
+function parseTSV(t){const rows=[];let r=[],c="",q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch=='"'&&c==="")q=true;
+  else if(ch==="\t"){r.push(c);c=""}
+  else if(ch==="\n"){r.push(c);rows.push(r);r=[];c=""}
+  else if(ch!=="\r")c+=ch}
+ if(c!==""||r.length){r.push(c);rows.push(r)}return rows}
+const rows=parseTSV(TSV.trim());
+const hi=rows.findIndex(r=>norm(r[0]||"")==="artiste");
+const CATS=rows[hi].slice(3,12).map(s=>s.trim());
+const num=v=>v===undefined||v.trim()===""?null:Math.min(3,Math.max(0,parseFloat(v.replace(",","."))||0));
+const DATA=rows.slice(hi+1).filter(r=>(r[0]||"").trim()).map(r=>{
+ const sc=r.slice(3,12).map(num);
+ return{n:r[0].trim(),links:(r[1]||"").split(/\n|•/).map(s=>s.trim()).filter(Boolean),
+  gen:(r[2]||"").split(/[,;\/+]/).map(s=>s.trim()).filter(Boolean),sc,rated:sc.some(v=>v!==null),note:num(r[12]||"")}});
+
+/* Genres, couleurs et liens de collaboration */
+const gname={};
+DATA.forEach(a=>{a.g=[];a.gen.forEach(x=>{const k=x.toLowerCase();gname[k]=gname[k]||x;if(!a.g.includes(gname[k]))a.g.push(gname[k])});if(!a.g.length)a.g=[NC]});
+const named=[...new Set(DATA.flatMap(a=>a.g))].filter(g=>g!==NC);
+const GC={};named.forEach((g,i)=>GC[g]=PAL[i%PAL.length]);GC[NC]="#7a84a6";
+const GL=[...named,...(DATA.some(a=>a.g[0]===NC)?[NC]:[])];
+const byN=new Map(DATA.map(a=>[norm(a.n),a])),seen=new Set(),LINKS=[];
+DATA.forEach(a=>a.co=[]);
+DATA.forEach(a=>a.links.forEach(x=>{const b=byN.get(norm(x));
+ if(!b){console.warn("Artiste inconnu :",x,"(associé à "+a.n+")");return}
+ if(b===a)return;const k=[a.n,b.n].sort().join("|");if(!seen.has(k)){seen.add(k);LINKS.push({a,b})}}));
+LINKS.forEach(l=>{l.a.co.push(l.b);l.b.co.push(l.a)});
+
+/* Mise en page : genres en anneau, liens qui rapprochent, bulles qui se repoussent */
+let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const C={};named.forEach((g,i)=>{const t=-Math.PI/2+i*2*Math.PI/named.length;C[g]=[W/2+Math.cos(t)*1150,H/2+Math.sin(t)*780]});C[NC]=[W/2,H/2];
 DATA.forEach(a=>{
  a.lines=a.n.length>10&&a.n.includes(" ")?(()=>{const w=a.n.split(" "),m=Math.ceil(w.length/2);return[w.slice(0,m).join(" "),w.slice(m).join(" ")]})():[a.n];
  a.r=Math.max(27,Math.max(...a.lines.map(l=>l.length))*3.5+13);
- a.tx=a.g.reduce((s,c)=>s+GENRES[c][2],0)/a.g.length;a.ty=a.g.reduce((s,c)=>s+GENRES[c][3],0)/a.g.length;
- a.x=a.tx+(rnd()-.5)*140;a.y=a.ty+(rnd()-.5)*140;
+ a.tx=a.g.reduce((s,c)=>s+C[c][0],0)/a.g.length;a.ty=a.g.reduce((s,c)=>s+C[c][1],0)/a.g.length;
+ a.x=a.tx+(rnd()-.5)*300;a.y=a.ty+(rnd()-.5)*300;
 });
-for(let it=0;it<500;it++){
- DATA.forEach(a=>{a.x+=(a.tx-a.x)*.012;a.y+=(a.ty-a.y)*.012});
+for(let it=0;it<700;it++){
+ const gk=it<500?.01:.004;
+ DATA.forEach(a=>{a.x+=(a.tx-a.x)*gk;a.y+=(a.ty-a.y)*gk});
+ LINKS.forEach(({a,b})=>{const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,t=a.r+b.r+30;if(d>t){const f=(d-t)/d*.08;a.x+=dx*f;a.y+=dy*f;b.x-=dx*f;b.y-=dy*f}});
  for(let i=0;i<DATA.length;i++)for(let j=i+1;j<DATA.length;j++){
-  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,m=a.r+b.r+12;
+  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,m=a.r+b.r+14;
   if(d<m){const f=(m-d)/2/d;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f}
  }
 }
 
-/* Zones colorées (contours organiques par fusion de cercles floutés) */
+/* Zones organiques */
 const zEls={},lEls={};
-Object.keys(GENRES).forEach(c=>{
- const mem=DATA.filter(a=>a.g.includes(c)),col=GENRES[c][1];
+GL.forEach(c=>{
+ const mem=DATA.filter(a=>a.g.includes(c)),col=GC[c];
  const g=mk("g",{filter:"url(#goo)",class:"zone"},$("zones"));g.style.mixBlendMode="screen";
  mem.forEach(a=>mk("circle",{cx:a.x+(rnd()-.5)*20,cy:a.y+(rnd()-.5)*20,r:95+rnd()*30,fill:col},g));
  zEls[c]=g;
- const cx=mem.reduce((s,a)=>s+a.x,0)/mem.length,cy=mem.reduce((s,a)=>s+a.y,0)/mem.length;
- const t=mk("text",{x:cx,y:cy-Math.max(...mem.map(a=>Math.abs(a.y-cy)))-70,fill:col,class:"lab",opacity:.55},$("labs"));
- t.textContent=GENRES[c][0];lEls[c]=t;
+ const cx=mem.reduce((s,a)=>s+a.x,0)/mem.length,top=Math.min(...mem.map(a=>a.y));
+ const t=mk("text",{x:cx,y:top-120,fill:col,class:"lab",opacity:.55},$("labs"));t.textContent=c;lEls[c]=t;
 });
+
+/* Traits de collaboration (fins) */
+LINKS.forEach(l=>{l.el=mk("line",{x1:l.a.x,y1:l.a.y,x2:l.b.x,y2:l.b.y},$("links"))});
 
 /* Bulles */
 DATA.forEach(a=>{
- const col=GENRES[a.g[0]][1];
+ const col=GC[a.g[0]];
  const g=mk("g",{class:"bub",transform:`translate(${a.x},${a.y})`,tabindex:0,role:"button","aria-label":a.n},$("bubs"));
- mk("circle",{r:a.r,fill:"#0c0e1b","fill-opacity":.88,stroke:col,"stroke-width":2.2},g);
- a.g.slice(1).forEach((c,i,arr)=>{const ang=Math.PI*.75+i*.5;mk("circle",{cx:Math.cos(ang)*a.r,cy:Math.sin(ang)*a.r,r:5,fill:GENRES[c][1],stroke:"#0c0e1b","stroke-width":1.5},g)});
+ mk("circle",{r:a.r,fill:"#0c0e1b","fill-opacity":.9,stroke:col,"stroke-width":2.2},g);
+ a.g.slice(1).forEach((c,i)=>{const ang=Math.PI*.75+i*.5;mk("circle",{cx:Math.cos(ang)*a.r,cy:Math.sin(ang)*a.r,r:5,fill:GC[c],stroke:"#0c0e1b","stroke-width":1.5},g)});
  const t=mk("text",{},g);
  a.lines.forEach((l,i)=>{const s=mk("tspan",{x:0,dy:i?13:(a.lines.length>1?-1:4)},t);s.textContent=l});
  g.addEventListener("click",()=>{if(!moved)select(a)});
@@ -192,16 +312,16 @@ DATA.forEach(a=>{
  a.el=g;
 });
 
-/* Navigation : zoom et déplacement */
+/* Zoom et déplacement */
 let V={x:0,y:0,k:1},moved=false;
 const size=()=>svg.getBoundingClientRect();
 const apply=()=>{vp.setAttribute("transform",`translate(${V.x},${V.y}) scale(${V.k})`);
- const o=V.k>1.7?0:.55;Object.values(lEls).forEach(t=>t.style.opacity=o?"":0)};
+ Object.values(lEls).forEach(t=>t.style.opacity=V.k>1.7?0:"")};
 function fit(){const r=size();V.k=Math.min(r.width/W,r.height/H)*.95;V.x=(r.width-W*V.k)/2;V.y=(r.height-H*V.k)/2;apply()}
-function zoomAt(px,py,f){const k=Math.min(4,Math.max(.2,V.k*f));f=k/V.k;V.x=px-(px-V.x)*f;V.y=py-(py-V.y)*f;V.k=k;apply()}
+function zoomAt(px,py,f){const k=Math.min(4,Math.max(.12,V.k*f));f=k/V.k;V.x=px-(px-V.x)*f;V.y=py-(py-V.y)*f;V.k=k;apply()}
 svg.addEventListener("wheel",e=>{e.preventDefault();const r=size();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
-const P=new Map();let last=null,startPt=null;
-svg.addEventListener("pointerdown",e=>{P.set(e.pointerId,[e.clientX,e.clientY]);moved=false;startPt=[e.clientX,e.clientY];if(P.size===2)last=null;svg.classList.add("drag")});
+const P=new Map();let startPt=null;
+svg.addEventListener("pointerdown",e=>{P.set(e.pointerId,[e.clientX,e.clientY]);moved=false;startPt=[e.clientX,e.clientY];svg.classList.add("drag")});
 window.addEventListener("pointermove",e=>{
  if(!P.has(e.pointerId))return;
  const old=P.get(e.pointerId),r=size();
@@ -219,48 +339,58 @@ svg.addEventListener("click",e=>{if(!moved&&!e.target.closest(".bub"))closeCard(
 const step=f=>{const r=size();zoomAt(r.width/2,r.height/2,f)};
 $("zi").onclick=()=>step(1.4);$("zo").onclick=()=>step(1/1.4);$("zr").onclick=()=>{closeCard();fit()};
 addEventListener("resize",()=>{if(!sel)fit()});
-
 function animTo(x,y,k){const r=size(),s={...V},t={k,x:r.width/2-x*k,y:r.height/2-y*k+(r.width<600?-80:0)},t0=performance.now();
  (function f(n){const p=Math.min(1,(n-t0)/550),e=1-Math.pow(1-p,3);V.k=s.k+(t.k-s.k)*e;V.x=s.x+(t.x-s.x)*e;V.y=s.y+(t.y-s.y)*e;apply();if(p<1)requestAnimationFrame(f)})(t0)}
 
-/* Fiche artiste */
+/* Fiche artiste : style, note en étoiles, jauges, collaborations */
 let sel=null;
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e};
 function select(a){
  sel=a;DATA.forEach(b=>b.el.firstChild.setAttribute("stroke-width",b===a?4.5:2.2));
- $("cn").textContent=a.n;$("cd").textContent=a.d;
- $("ct").innerHTML="";a.g.forEach(c=>{const s=document.createElement("span");s.className="tag";s.style.background=GENRES[c][1];s.textContent=GENRES[c][0];$("ct").appendChild(s)});
+ LINKS.forEach(l=>l.el.classList.toggle("hl",l.a===a||l.b===a));
+ $("cn").textContent=a.n;
+ $("ct").innerHTML="";a.g.forEach(c=>{const s=el("span","tag");s.style.background=GC[c];s.textContent=c;$("ct").appendChild(s)});
+ const cs=$("cs");cs.innerHTML="";
+ if(a.note!==null){const s=el("div","stars",[1,2,3].map(i=>`<span class="${a.note>=i?"":"o"}">★</span>`).join("")+`<small>${a.note}/3</small>`);s.setAttribute("aria-label","Note globale : "+a.note+" sur 3");cs.appendChild(s)}
+ if(a.rated)CATS.forEach((c,i)=>{const v=a.sc[i]||0,r=el("div","g");
+  const n=el("span");n.textContent=c;const sg=el("div","seg",[1,2,3].map(k=>`<i class="${v>=k?"f":""}"></i>`).join(""));
+  sg.style.setProperty("--gc",GC[a.g[0]]);sg.setAttribute("aria-label",c+" : "+v+" sur 3");r.append(n,sg);cs.appendChild(r)});
+ else if(a.note===null)cs.appendChild(el("p","","Pas encore noté."));
  $("cr").innerHTML="";
- DATA.filter(b=>b!==a).map(b=>[b,b.g.filter(c=>a.g.includes(c)).length]).filter(x=>x[1]).sort((p,q)=>q[1]-p[1]).slice(0,6).forEach(([b])=>{const bt=document.createElement("button");bt.textContent=b.n;bt.onclick=()=>go(b);$("cr").appendChild(bt)});
+ a.co.forEach(b=>{const bt=el("button");bt.textContent=b.n;bt.onclick=()=>go(b);$("cr").appendChild(bt)});
+ $("ch").textContent=a.co.length?"Collaborations":"Aucune collaboration repérée";
  $("card").classList.add("show");$("hint").style.opacity=0;
 }
-function closeCard(){sel=null;$("card").classList.remove("show");DATA.forEach(b=>b.el.firstChild.setAttribute("stroke-width",2.2))}
+function closeCard(){sel=null;$("card").classList.remove("show");DATA.forEach(b=>b.el.firstChild.setAttribute("stroke-width",2.2));LINKS.forEach(l=>l.el.classList.remove("hl"))}
 function go(a){select(a);animTo(a.x,a.y,Math.max(V.k,1.5))}
 $("x").onclick=closeCard;addEventListener("keydown",e=>{if(e.key==="Escape")closeCard()});
 
 /* Filtres et recherche */
 const act=new Set();let query="";
 const chips=$("chips");
-const all=document.createElement("button");all.className="chip on";all.textContent="Tous";all.onclick=()=>{act.clear();refresh()};chips.appendChild(all);
-Object.entries(GENRES).forEach(([c,[n,col]])=>{const b=document.createElement("button");b.className="chip";b.style.setProperty("--c",col);b.textContent=n;b.dataset.c=c;b.setAttribute("aria-pressed","false");
+const all=el("button","chip on","Tous");all.onclick=()=>{act.clear();refresh()};chips.appendChild(all);
+GL.forEach(c=>{const b=el("button","chip");b.style.setProperty("--c",GC[c]);b.textContent=c;b.dataset.c=c;b.setAttribute("aria-pressed","false");
  b.onclick=()=>{act.has(c)?act.delete(c):act.add(c);refresh()};chips.appendChild(b)});
 function refresh(){
  all.classList.toggle("on",!act.size);
  chips.querySelectorAll("[data-c]").forEach(b=>{const on=act.has(b.dataset.c);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
- Object.keys(GENRES).forEach(c=>{const on=!act.size||act.has(c);zEls[c].style.opacity=on?1:.06;lEls[c].style.visibility=on?"visible":"hidden"});
+ GL.forEach(c=>{const on=!act.size||act.has(c);zEls[c].style.opacity=on?1:.06;lEls[c].style.visibility=on?"visible":"hidden"});
  DATA.forEach(a=>{const ok=!act.size||a.g.some(c=>act.has(c)),m=!query||norm(a.n).includes(query);
-  a.el.style.opacity=ok&&m?1:.1;a.el.style.pointerEvents=ok?"auto":"none"});
+  a.vis=ok&&m;a.el.style.opacity=a.vis?1:.1;a.el.style.pointerEvents=ok?"auto":"none"});
+ LINKS.forEach(l=>l.el.style.opacity=l.a.vis&&l.b.vis?1:.05);
 }
 const q=$("q"),res=$("res");
 const matches=()=>query?DATA.filter(a=>norm(a.n).includes(query)&&(!act.size||a.g.some(c=>act.has(c)))):[];
 q.addEventListener("input",()=>{
- query=norm(q.value.trim());refresh();res.innerHTML="";
+ query=norm(q.value);refresh();res.innerHTML="";
  const m=matches().slice(0,6);res.hidden=!m.length;
- m.forEach(a=>{const b=document.createElement("button");b.textContent=a.n;b.onclick=()=>{res.hidden=true;go(a)};res.appendChild(b)});
+ m.forEach(a=>{const b=el("button");b.textContent=a.n;b.onclick=()=>{res.hidden=true;go(a)};res.appendChild(b)});
 });
 q.addEventListener("keydown",e=>{if(e.key==="Enter"){const m=matches();if(m.length){res.hidden=true;go(m[0])}}});
 document.addEventListener("click",e=>{if(!e.target.closest(".sw"))res.hidden=true});
 
 fit();refresh();setTimeout(()=>$("hint").style.opacity=0,7000);
+
 </script>
 </body>
 </html>
