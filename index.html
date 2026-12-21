@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Musical Universe</title>
+<meta name="claude:search" content="Musical Universe est une carte interactive des artistes musicaux. On se déplace et on zoome librement, on cherche un artiste, on filtre par genre et on ouvre une fiche en cliquant sur une bulle. Fond sombre, zones colorées organiques qui se chevauchent, proche d’une galaxie ou d’une carte mentale de la musique.">
+<style>
+:root{--bg:#07080f;--ink:#eceef7;--mute:#8e95ab;--panel:rgba(13,15,27,.86);--line:rgba(255,255,255,.13);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif}
+body{position:relative;background:radial-gradient(ellipse at 25% 15%,#16203d 0,transparent 55%),radial-gradient(ellipse at 85% 95%,#241238 0,transparent 50%),var(--bg)}
+svg#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+svg#map.drag{cursor:grabbing}
+.top{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.top>*{pointer-events:auto}
+h1{margin:0;font:italic 700 26px/1 Georgia,"Palatino Linotype",serif;letter-spacing:.02em;background:linear-gradient(90deg,#2fd8ff,#ff7ad9,#ffc247);-webkit-background-clip:text;background-clip:text;color:transparent;width:max-content}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.sw{position:relative;width:min(300px,100%)}
+input{width:100%;padding:9px 14px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;outline:none;backdrop-filter:blur(8px)}
+input:focus{border-color:#7fb4ff}
+#res{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;backdrop-filter:blur(8px)}
+#res button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:8px 14px;font:inherit;cursor:pointer}
+#res button:hover,#res button:focus-visible{background:rgba(255,255,255,.08);outline:none}
+#chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--c,var(--line));background:rgba(13,15,27,.7);color:var(--ink);padding:5px 13px;border-radius:18px;cursor:pointer;font:inherit;font-size:13px;transition:background .2s}
+.chip.on{background:var(--c);color:#0a0b14;font-weight:700}
+.chip:focus-visible,.zb:focus-visible,#x:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.zoom{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
+.zb{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:20px;cursor:pointer}
+#hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;color:var(--mute);font-size:12px;pointer-events:none;transition:opacity 1.5s}
+#card{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(350px,calc(100% - 24px));max-height:58%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px 22px 22px 8px;padding:20px 20px 18px;backdrop-filter:blur(12px);transform:translateY(20px);opacity:0;pointer-events:none;transition:.3s}
+#card.show{transform:none;opacity:1;pointer-events:auto}
+#card h2{margin:0 28px 10px 0;font:italic 700 24px/1.15 Georgia,serif}
+#card p{margin:0 0 14px;color:#c9cde0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tag{padding:3px 11px;border-radius:14px;font-size:12px;font-weight:700;color:#0a0b14}
+#card h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--mute)}
+.rel{display:flex;flex-wrap:wrap;gap:6px}
+.rel button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+.rel button:hover{border-color:#fff}
+#x{position:absolute;right:12px;top:10px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:var(--ink);font-size:18px;cursor:pointer}
+.bub{cursor:pointer}
+.bub text{pointer-events:none;font:600 11.5px "Trebuchet MS",sans-serif;fill:#f4f5fb;text-anchor:middle}
+.bub,.zone{transition:opacity .35s}
+.lab{font:italic 700 54px Georgia,serif;text-anchor:middle;pointer-events:none;letter-spacing:.04em;transition:opacity .4s}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg id="map" role="img" aria-label="Carte interactive des artistes musicaux">
+<defs>
+<filter id="goo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+<feGaussianBlur stdDeviation="26" result="b"/>
+<feColorMatrix in="b" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -9" result="a"/>
+<feMorphology in="a" operator="erode" radius="1.6" result="e"/>
+<feComposite in="a" in2="e" operator="out" result="ring"/>
+<feComponentTransfer in="a" result="fill"><feFuncA type="linear" slope=".17"/></feComponentTransfer>
+<feMerge><feMergeNode in="fill"/><feMergeNode in="ring"/></feMerge>
+</filter>
+</defs>
+<g id="vp"><g id="zones"></g><g id="labs"></g><g id="bubs"></g></g>
+</svg>
+
+<div class="top">
+<h1>Musical Universe</h1>
+<div class="row"><div class="sw"><input id="q" type="search" placeholder="Rechercher un artiste…" autocomplete="off" aria-label="Rechercher un artiste"><div id="res" hidden></div></div></div>
+<div id="chips" role="group" aria-label="Filtrer par genre"></div>
+</div>
+<div class="zoom"><button class="zb" id="zi" aria-label="Zoom avant">+</button><button class="zb" id="zo" aria-label="Zoom arrière">−</button><button class="zb" id="zr" aria-label="Recentrer la carte">⌂</button></div>
+<div id="hint">Glissez pour explorer · molette ou pincement pour zoomer</div>
+<aside id="card" aria-live="polite"><button id="x" aria-label="Fermer la fiche">×</button><h2 id="cn"></h2><div class="tags" id="ct"></div><p id="cd"></p><h3>Dans le même univers</h3><div class="rel" id="cr"></div></aside>
+
+<script>
+/* ===== DONNÉES : modifiez ici pour mettre à jour la carte ===== */
+// Genres : code → [nom, couleur, position x, position y sur la carte]
+const GENRES={
+ me:["Métal","#8795b8",300,430], ro:["Rock","#ff5d6c",680,520], fo:["Folk","#c9a66b",520,920],
+ po:["Pop","#ff7ad9",1060,700], el:["Électro","#2fd8ff",1420,470], hh:["Hip-hop","#ffc247",1450,960],
+ so:["Soul & Funk","#ff8a3d",1130,1070], ja:["Jazz","#a56bff",800,1190], re:["Reggae","#5fe36f",1800,760]
+};
+// Artistes : "Nom|codes des genres|description"
+const DATA=[
+"Led Zeppelin|rome|Quatuor britannique qui a posé les bases du hard rock dans les années 1970.",
+"Pink Floyd|ro|Rock progressif et planant, connu pour ses albums-concepts et ses concerts spectaculaires.",
+"Nirvana|ro|Groupe grunge de Seattle mené par Kurt Cobain, voix d’une génération dans les années 1990.",
+"The Beatles|ropo|Les quatre de Liverpool, qui ont réinventé la pop et l’art du studio.",
+"Radiohead|roel|Rock d’Oxford de plus en plus électronique, entre mélancolie et expérimentation.",
+"Queen|ropo|Emmené par Freddie Mercury, un rock flamboyant et des hymnes de stade.",
+"Arctic Monkeys|ro|Rock de Sheffield, nerveux et piquant, devenu une référence des années 2000.",
+"Muse|roel|Rock grandiloquent mêlant guitares, synthés et envolées dramatiques.",
+"The Police|rore|Rock new wave porté par des rythmes reggae et la voix de Sting.",
+"Metallica|me|Pionniers du thrash metal américain, riffs rapides et albums cultes.",
+"Black Sabbath|mero|Inventeurs du heavy metal, avec Ozzy Osbourne au chant.",
+"Gojira|me|Metal français aux textes écologistes, reconnu dans le monde entier.",
+"Iron Maiden|me|Heavy metal britannique, ses mascottes et ses duels de guitares.",
+"Rammstein|meel|Metal industriel allemand, riffs lourds, claviers et scène pyrotechnique.",
+"Michael Jackson|poso|Le « Roi de la pop » : Thriller, danse et productions impeccables.",
+"Madonna|poel|Reine de la pop qui se réinvente à chaque décennie, de la dance au club.",
+"Dua Lipa|poel|Pop dansante nourrie de disco et d’électro, tubes de stade.",
+"Taylor Swift|pofo|Auteure-compositrice partie de la country-folk vers une pop mondiale.",
+"Billie Eilish|poel|Pop sombre et chuchotée, produite avec son frère Finneas.",
+"Stromae|poel|Chanson et électro belges aux textes lucides sur les maux du quotidien.",
+"Angèle|po|Pop francophone malicieuse, entre humour et confidences.",
+"Rihanna|pohh|Icône pop venue de la Barbade, de la dance au r’n’b urbain.",
+"Daft Punk|el|Duo français en casques de robots, figures de la French Touch.",
+"Justice|el|Duo parisien à l’électro saturée, héritier de la French Touch.",
+"Kraftwerk|el|Pionniers allemands de la musique électronique dès les années 1970.",
+"Aphex Twin|el|Compositeur britannique d’IDM, entre ambient et rythmes déstructurés.",
+"Jean-Michel Jarre|el|Maître des synthétiseurs et des concerts monumentaux, dont Oxygène.",
+"Disclosure|elpo|Duo anglais de house mélodique et de pop de club.",
+"Kendrick Lamar|hh|Rappeur de Compton, narrateur de l’Amérique contemporaine, prix Pulitzer 2018.",
+"Eminem|hh|Rappeur de Detroit à la technique de flow hors norme.",
+"MC Solaar|hhja|Rap français poétique, aux rythmes jazzy et aux jeux de mots.",
+"Kanye West|hhso|Producteur et rappeur qui a samplé la soul pour redéfinir le hip-hop.",
+"Jay-Z|hh|Rappeur new-yorkais devenu entrepreneur de la culture hip-hop.",
+"Nekfeu|hh|Rappeur français introspectif, ancien membre du collectif 1995.",
+"Tupac Shakur|hh|Poète du rap de la côte ouest, voix engagée des années 1990.",
+"Aretha Franklin|so|La « Reine de la soul », voix puissante issue du gospel.",
+"Stevie Wonder|sopoja|Prodige de Motown, multi-instrumentiste aux harmonies inventives.",
+"James Brown|so|Parrain du funk, scène survoltée et rythmiques syncopées.",
+"Marvin Gaye|so|Voix veloutée de Motown, de What’s Going On à Sexual Healing.",
+"Prince|soporo|Génie de Minneapolis mêlant funk, pop et rock en un son unique.",
+"Amy Winehouse|soja|Voix rétro et blessée, entre soul sixties et jazz.",
+"Miles Davis|ja|Trompettiste qui a transformé le jazz à chaque décennie, de Kind of Blue à la fusion.",
+"John Coltrane|ja|Saxophoniste spirituel et virtuose, auteur de A Love Supreme.",
+"Nina Simone|jaso|Pianiste et chanteuse engagée, voix grave entre jazz, soul et blues.",
+"Ella Fitzgerald|ja|« First Lady of Song », reine du scat et des grands standards.",
+"Herbie Hancock|jasoel|Pianiste qui a mené le jazz vers le funk et les synthés.",
+"Django Reinhardt|jafo|Guitariste manouche, inventeur du jazz manouche.",
+"Norah Jones|jafopo|Jazz feutré et country-pop, voix douce venue de New York.",
+"Bob Dylan|foro|Auteur-compositeur qui a élevé la chanson folk au rang de poésie.",
+"Joni Mitchell|foja|Voix et accordages uniques, entre folk intime et jazz libre.",
+"Simon & Garfunkel|fopo|Duo new-yorkais aux harmonies vocales fines et aux textes soignés.",
+"Johnny Cash|foro|« Homme en noir », entre country, folk et rock des origines.",
+"Nick Drake|fo|Folk britannique tout en retenue, culte après sa disparition.",
+"Fleet Foxes|fo|Folk de Seattle aux harmonies vocales amples et lumineuses.",
+"Bob Marley|re|Figure mondiale du reggae, messages de paix et d’unité.",
+"Peter Tosh|re|Membre des Wailers, reggae militant et intransigeant.",
+"Damian Marley|rehh|Fils de Bob, il mêle reggae et hip-hop.",
+"Sean Paul|rehhpo|Voix du dancehall jamaïcain, tubes mondiaux dans les années 2000.",
+"Tiken Jah Fakoly|re|Reggae ivoirien engagé, voix de l’Afrique de l’Ouest."
+].map(l=>{const [n,g,d]=l.split("|");return{n,g:g.match(/../g),d}});
+/* ===== FIN DES DONNÉES ===== */
+
+const NS="http://www.w3.org/2000/svg",W=2100,H=1450;
+const $=id=>document.getElementById(id);
+const mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const svg=$("map"),vp=$("vp");
+
+/* Mise en page : chaque artiste se place entre ses genres, puis les bulles se repoussent */
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+DATA.forEach(a=>{
+ a.lines=a.n.length>10&&a.n.includes(" ")?(()=>{const w=a.n.split(" "),m=Math.ceil(w.length/2);return[w.slice(0,m).join(" "),w.slice(m).join(" ")]})():[a.n];
+ a.r=Math.max(27,Math.max(...a.lines.map(l=>l.length))*3.5+13);
+ a.tx=a.g.reduce((s,c)=>s+GENRES[c][2],0)/a.g.length;a.ty=a.g.reduce((s,c)=>s+GENRES[c][3],0)/a.g.length;
+ a.x=a.tx+(rnd()-.5)*140;a.y=a.ty+(rnd()-.5)*140;
+});
+for(let it=0;it<500;it++){
+ DATA.forEach(a=>{a.x+=(a.tx-a.x)*.012;a.y+=(a.ty-a.y)*.012});
+ for(let i=0;i<DATA.length;i++)for(let j=i+1;j<DATA.length;j++){
+  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,m=a.r+b.r+12;
+  if(d<m){const f=(m-d)/2/d;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f}
+ }
+}
+
+/* Zones colorées (contours organiques par fusion de cercles floutés) */
+const zEls={},lEls={};
+Object.keys(GENRES).forEach(c=>{
+ const mem=DATA.filter(a=>a.g.includes(c)),col=GENRES[c][1];
+ const g=mk("g",{filter:"url(#goo)",class:"zone"},$("zones"));g.style.mixBlendMode="screen";
+ mem.forEach(a=>mk("circle",{cx:a.x+(rnd()-.5)*20,cy:a.y+(rnd()-.5)*20,r:95+rnd()*30,fill:col},g));
+ zEls[c]=g;
+ const cx=mem.reduce((s,a)=>s+a.x,0)/mem.length,cy=mem.reduce((s,a)=>s+a.y,0)/mem.length;
+ const t=mk("text",{x:cx,y:cy-Math.max(...mem.map(a=>Math.abs(a.y-cy)))-70,fill:col,class:"lab",opacity:.55},$("labs"));
+ t.textContent=GENRES[c][0];lEls[c]=t;
+});
+
+/* Bulles */
+DATA.forEach(a=>{
+ const col=GENRES[a.g[0]][1];
+ const g=mk("g",{class:"bub",transform:`translate(${a.x},${a.y})`,tabindex:0,role:"button","aria-label":a.n},$("bubs"));
+ mk("circle",{r:a.r,fill:"#0c0e1b","fill-opacity":.88,stroke:col,"stroke-width":2.2},g);
+ a.g.slice(1).forEach((c,i,arr)=>{const ang=Math.PI*.75+i*.5;mk("circle",{cx:Math.cos(ang)*a.r,cy:Math.sin(ang)*a.r,r:5,fill:GENRES[c][1],stroke:"#0c0e1b","stroke-width":1.5},g)});
+ const t=mk("text",{},g);
+ a.lines.forEach((l,i)=>{const s=mk("tspan",{x:0,dy:i?13:(a.lines.length>1?-1:4)},t);s.textContent=l});
+ g.addEventListener("click",()=>{if(!moved)select(a)});
+ g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go(a)}});
+ a.el=g;
+});
+
+/* Navigation : zoom et déplacement */
+let V={x:0,y:0,k:1},moved=false;
+const size=()=>svg.getBoundingClientRect();
+const apply=()=>{vp.setAttribute("transform",`translate(${V.x},${V.y}) scale(${V.k})`);
+ const o=V.k>1.7?0:.55;Object.values(lEls).forEach(t=>t.style.opacity=o?"":0)};
+function fit(){const r=size();V.k=Math.min(r.width/W,r.height/H)*.95;V.x=(r.width-W*V.k)/2;V.y=(r.height-H*V.k)/2;apply()}
+function zoomAt(px,py,f){const k=Math.min(4,Math.max(.2,V.k*f));f=k/V.k;V.x=px-(px-V.x)*f;V.y=py-(py-V.y)*f;V.k=k;apply()}
+svg.addEventListener("wheel",e=>{e.preventDefault();const r=size();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
+const P=new Map();let last=null,startPt=null;
+svg.addEventListener("pointerdown",e=>{P.set(e.pointerId,[e.clientX,e.clientY]);moved=false;startPt=[e.clientX,e.clientY];if(P.size===2)last=null;svg.classList.add("drag")});
+window.addEventListener("pointermove",e=>{
+ if(!P.has(e.pointerId))return;
+ const old=P.get(e.pointerId),r=size();
+ if(P.size===1){V.x+=e.clientX-old[0];V.y+=e.clientY-old[1];apply();if(Math.hypot(e.clientX-startPt[0],e.clientY-startPt[1])>5)moved=true}
+ else if(P.size===2){
+  const o=[...P.values()],od=Math.hypot(o[0][0]-o[1][0],o[0][1]-o[1][1]);
+  P.set(e.pointerId,[e.clientX,e.clientY]);
+  const n=[...P.values()],nd=Math.hypot(n[0][0]-n[1][0],n[0][1]-n[1][1]);
+  zoomAt((n[0][0]+n[1][0])/2-r.left,(n[0][1]+n[1][1])/2-r.top,nd/od);moved=true;return}
+ P.set(e.pointerId,[e.clientX,e.clientY]);
+});
+const up=e=>{P.delete(e.pointerId);if(!P.size)svg.classList.remove("drag")};
+window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up);
+svg.addEventListener("click",e=>{if(!moved&&!e.target.closest(".bub"))closeCard()});
+const step=f=>{const r=size();zoomAt(r.width/2,r.height/2,f)};
+$("zi").onclick=()=>step(1.4);$("zo").onclick=()=>step(1/1.4);$("zr").onclick=()=>{closeCard();fit()};
+addEventListener("resize",()=>{if(!sel)fit()});
+
+function animTo(x,y,k){const r=size(),s={...V},t={k,x:r.width/2-x*k,y:r.height/2-y*k+(r.width<600?-80:0)},t0=performance.now();
+ (function f(n){const p=Math.min(1,(n-t0)/550),e=1-Math.pow(1-p,3);V.k=s.k+(t.k-s.k)*e;V.x=s.x+(t.x-s.x)*e;V.y=s.y+(t.y-s.y)*e;apply();if(p<1)requestAnimationFrame(f)})(t0)}
+
+/* Fiche artiste */
+let sel=null;
+function select(a){
+ sel=a;DATA.forEach(b=>b.el.firstChild.setAttribute("stroke-width",b===a?4.5:2.2));
+ $("cn").textContent=a.n;$("cd").textContent=a.d;
+ $("ct").innerHTML="";a.g.forEach(c=>{const s=document.createElement("span");s.className="tag";s.style.background=GENRES[c][1];s.textContent=GENRES[c][0];$("ct").appendChild(s)});
+ $("cr").innerHTML="";
+ DATA.filter(b=>b!==a).map(b=>[b,b.g.filter(c=>a.g.includes(c)).length]).filter(x=>x[1]).sort((p,q)=>q[1]-p[1]).slice(0,6).forEach(([b])=>{const bt=document.createElement("button");bt.textContent=b.n;bt.onclick=()=>go(b);$("cr").appendChild(bt)});
+ $("card").classList.add("show");$("hint").style.opacity=0;
+}
+function closeCard(){sel=null;$("card").classList.remove("show");DATA.forEach(b=>b.el.firstChild.setAttribute("stroke-width",2.2))}
+function go(a){select(a);animTo(a.x,a.y,Math.max(V.k,1.5))}
+$("x").onclick=closeCard;addEventListener("keydown",e=>{if(e.key==="Escape")closeCard()});
+
+/* Filtres et recherche */
+const act=new Set();let query="";
+const chips=$("chips");
+const all=document.createElement("button");all.className="chip on";all.textContent="Tous";all.onclick=()=>{act.clear();refresh()};chips.appendChild(all);
+Object.entries(GENRES).forEach(([c,[n,col]])=>{const b=document.createElement("button");b.className="chip";b.style.setProperty("--c",col);b.textContent=n;b.dataset.c=c;b.setAttribute("aria-pressed","false");
+ b.onclick=()=>{act.has(c)?act.delete(c):act.add(c);refresh()};chips.appendChild(b)});
+function refresh(){
+ all.classList.toggle("on",!act.size);
+ chips.querySelectorAll("[data-c]").forEach(b=>{const on=act.has(b.dataset.c);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+ Object.keys(GENRES).forEach(c=>{const on=!act.size||act.has(c);zEls[c].style.opacity=on?1:.06;lEls[c].style.visibility=on?"visible":"hidden"});
+ DATA.forEach(a=>{const ok=!act.size||a.g.some(c=>act.has(c)),m=!query||norm(a.n).includes(query);
+  a.el.style.opacity=ok&&m?1:.1;a.el.style.pointerEvents=ok?"auto":"none"});
+}
+const q=$("q"),res=$("res");
+const matches=()=>query?DATA.filter(a=>norm(a.n).includes(query)&&(!act.size||a.g.some(c=>act.has(c)))):[];
+q.addEventListener("input",()=>{
+ query=norm(q.value.trim());refresh();res.innerHTML="";
+ const m=matches().slice(0,6);res.hidden=!m.length;
+ m.forEach(a=>{const b=document.createElement("button");b.textContent=a.n;b.onclick=()=>{res.hidden=true;go(a)};res.appendChild(b)});
+});
+q.addEventListener("keydown",e=>{if(e.key==="Enter"){const m=matches();if(m.length){res.hidden=true;go(m[0])}}});
+document.addEventListener("click",e=>{if(!e.target.closest(".sw"))res.hidden=true});
+
+fit();refresh();setTimeout(()=>$("hint").style.opacity=0,7000);
+</script>
+</body>
+</html>
