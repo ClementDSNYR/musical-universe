@@ -125,7 +125,7 @@ input:focus{border-color:#e6b33e}
   stroke-linecap:round;
   stroke:#f4efe6;
   stroke-opacity:.72;
-  stroke-width:3.2;
+  stroke-width:2.2;
   vector-effect:non-scaling-stroke;
   pointer-events:none;
   transition:stroke-opacity .3s,stroke-width .25s
@@ -133,17 +133,23 @@ input:focus{border-color:#e6b33e}
 #links path.hl{
   stroke:#e6b33e;
   stroke-opacity:1;
-  stroke-width:6
+  stroke-width:4
 }
 .g{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px;margin:5px 0;font-size:12px;color:#d9d1c7}
 .seg{display:flex;gap:4px}.seg i{flex:1;height:8px;border-radius:3px;background:rgba(244,239,230,.12)}.seg i.f{background:var(--gc,#e6b33e)}
 .stars{font-size:22px;letter-spacing:3px;color:#e6b33e;margin-bottom:10px}.stars .o{color:rgba(244,239,230,.2)}.stars small{font-size:13px;color:var(--mute);letter-spacing:0;margin-left:6px}
 #cs{margin-bottom:14px}
+#sp{margin-bottom:14px}
+.spbtn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:#1db954;border:2px solid #1db954;color:#121014;font:700 12px/1 "Oswald","Arial Narrow",sans-serif;letter-spacing:.07em;text-transform:uppercase;text-decoration:none}
+.spbtn:hover{background:transparent;color:#1db954}
+.spbtn.alt{background:transparent;border-color:var(--line);color:var(--ink)}
+.spbtn.alt:hover{border-color:var(--ink);color:var(--ink)}
+.spbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 </head>
 <body>
 <svg id="map" role="img" aria-label="Carte interactive des artistes musicaux">
-<defs>
+<defs id="defs">
 <filter id="grain" x="0%" y="0%" width="100%" height="100%">
   <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="noise"/>
   <feColorMatrix type="saturate" values="0" in="noise" result="gray"/>
@@ -152,21 +158,17 @@ input:focus{border-color:#e6b33e}
   </feComponentTransfer>
 </filter>
 <filter id="goo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
-  <feGaussianBlur stdDeviation="28" result="b"/>
+  <feGaussianBlur stdDeviation="22" result="b"/>
   <feColorMatrix in="b" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9" result="a"/>
   <feMorphology in="a" operator="erode" radius="2" result="e"/>
   <feComposite in="a" in2="e" operator="out" result="ring"/>
-  <feComponentTransfer in="a" result="fill"><feFuncA type="linear" slope=".24"/></feComponentTransfer>
+  <feComponentTransfer in="a" result="fill"><feFuncA type="linear" slope=".16"/></feComponentTransfer>
   <feMerge><feMergeNode in="fill"/><feMergeNode in="ring"/></feMerge>
 </filter>
-<mask id="bubble-cutout" maskUnits="userSpaceOnUse" x="-3000" y="-3000" width="10000" height="9000">
-  <rect x="-3000" y="-3000" width="10000" height="9000" fill="#ffffff"/>
-  <g id="bubble-mask-holes"></g>
-</mask>
 </defs>
 <rect width="100%" height="100%" filter="url(#grain)" pointer-events="none"/>
 <g id="vp">
-  <g id="zones" mask="url(#bubble-cutout)"></g>
+  <g id="zones"></g>
   <g id="links"></g>
   <g id="bubs"></g>
   <g id="labs"></g>
@@ -180,159 +182,196 @@ input:focus{border-color:#e6b33e}
 </div>
 <div class="zoom"><button class="zb" id="zi" aria-label="Zoom avant">+</button><button class="zb" id="zo" aria-label="Zoom arrière">−</button><button class="zb" id="zr" aria-label="Recentrer la carte">⌂</button></div>
 <div id="hint">Glissez pour explorer · molette ou pincement pour zoomer</div>
-<aside id="card" aria-live="polite"><button id="x" aria-label="Fermer la fiche">×</button><h2 id="cn"></h2><div class="tags" id="ct"></div><div id="cs"></div><h3 id="ch">Collaborations</h3><div class="rel" id="cr"></div></aside>
+<aside id="card" aria-live="polite"><button id="x" aria-label="Fermer la fiche">×</button><h2 id="cn"></h2><div class="tags" id="ct"></div><div id="sp"></div><div id="cs"></div><h3 id="ch">Relations</h3><div class="rel" id="cr"></div></aside>
 
 <script>
-/* ===== DONNÉES : copiez vos lignes depuis Excel (colonnes A à M) et collez-les ici ===== */
-const TSV=`Artiste	Autres artistes associés	Style prédominant	Tribe	Acide	Psytrance	Hardtechno	Trance	Bounce	Groove	Minimal	Dark	Note globale
+/* ===== DONNÉES : copiez vos lignes depuis Excel (colonnes A à Q, avec la ligne d’en-tête) et collez-les ici ===== */
+const TSV=`Artiste	Autres artistes associés	Style prédominant	Tribe	Acide	Psytrance	Hardtechno	Trance	Bounce	Groove	Minimal	Dark	House	Disco	Note globale	Nbr d'auditeurs par mois sur spotify	Lien Spotify
 Funk Tribu	"• Odymel
 • DJ Heartstring
-• Bad Boombox"	Trance	0	0	0	0	2	1	0	0	0	1
+• Bad Boombox"	Trance	0	0	0	0	2	1	0	0	0	0	0	1		
 Odymel	"• Funk Tribu
 • Fenrick
-• Durdenhauer"	test 1	0	0	0	0	2	1	0	0	0	3
-Mischluft	• David Löhlein	test 2	0	0	0	0	2	1	0	0	0	1
-Noimage		Trance	0	0	0	0	2	2	0	0	0	1
-L.ZWO		Trance	0	0	0	0	2	2	0	0	0	1
+• Durdenhauer
+• SESH"	test 1	0	0	0	0	2	1	0	0	0	0	0	3		
+Mischluft	• David Löhlein	test 2	0	0	0	0	2	1	0	0	0	0	0	1		
+Noimage		Trance	0	0	0	0	2	2	0	0	0	0	0	1		
+L.ZWO		Trance	0	0	0	0	2	2	0	0	0	0	0	1		
 Marlon Hoffstadt	"• KI/KI
-• MALUGI"	Trance	0	0	0	0	2	1	0	0	0	1
-KI/KI	• Marlon Hoffstadt	Trance	0	1	0	0	2	0	0	0	0	1
-Anetha		Trance	0	0	0	0	1	1	1	0	1	2
-Adrian Mills		Bounce	0	0	0	0	0	3	0	0	0	0
-Durdenhauer	• Odymel	Trance										
-Bad Boombox	• Funk Tribu	Trance	0	0	0	0	2	2	0	0	0	1
-Fenrick	• Odymel	Trance										
-ALT8												
-Eskha												
-DJ Caline												
-Narciss	• MRD	Trance	0	0	0	0	1	0	0	0	0	0
-MRD	"• Narciss
-• TDJ"	Trance										
-TDJ	"• MRD
-• DJ Heartstring"	Trance										
-DJ Heartstring	"• Funk Tribu
-• TDJ"	Trance										
-MALUGI	• Marlon Hoffstadt	Trance										
-Jaess		Trance										
-Janis Zielenski		Trance										
-Upper90		Trance										
-Testpress		Trance										
-Grand V		Trance										
-LB aka LABAT		Trance										
-Datsko		Trance										
-Eargasm God		Trance	0	0	0	0	3	0	0	0	0	2
-Maurer												
-Pegassi		Trance										
-Siimon		Trance										
-Luka		Trance										
-Panteros 666		Trance										
-DJ Traytex		Trance										
-Luzkan		Trance										
-Droplex												
-Andreew												
-Dubfire	• Julian Jeweil											
-Mateo!												
-Christian Craken												
-Julian Jeweil	• Dubfire											
-Sam Paganini	• Boris Brejcha											
-Boris Brejcha	• Sam Paganini											
-Dusty Kid												
-Ana Schneider												
-Hadone												
-Luigi Madonna												
-Theus Mago												
-Popof												
-Kalkbrenner	• Pig&Dan											
-Acid Arab												
-Ann Clue												
-Loco & Jam												
-Pig&Dan	• Kalkbrenner											
-Chlär												
-Anné			0	0	0	0	0	0	3	0	1	3
-Alpha Tracks												
-Alarico												
-Gabriella Vergilov												
-Kuss												
-Mac Declos												
-Rove Ranger	• David Löhlein		0	0	0	0	0	1	1	1	0	2
+• MALUGI"	Trance	0	0	0	0	2	1	0	0	0	0	0	1		
+KI/KI	• Marlon Hoffstadt	Trance	0	1	0	0	2	0	0	0	0	0	0	1		
+Anetha		Trance	0	0	0	0	1	1	1	0	1	0	0	2		
+Adrian Mills	• SESH	Bounce	0	0	0	0	0	3	0	0	0	0	0	0		
+Durdenhauer	• Odymel	Trance										0	0			
+Bad Boombox	• Funk Tribu	Trance	0	0	0	0	2	2	0	0	0	0	0	1		
+Fenrick	• Odymel	Trance										0	0			
+Narciss	"• MRD
+• DJ Heartstring"	Trance	0	0	0	0	1	0	0	0	0	0	0	0		
+Eargasm God		Trance	0	0	0	0	3	0	0	0	0	0	0	2		
+Anné	• Gabriella Vergilov		0	0	0	0	0	0	3	0	1	0	0	3		
+Gabriella Vergilov	Anné		0	0	0	0	0	0	1	1	1	0	0	1		
+Phase O'Matic			0	0	0	0	0	0	0	0	1	0	0	1		
+Rove Ranger	"• David Löhlein
+• SESH"		0	0	0	0	0	1	1	1	0	0	0	2		
 David Löhlein	"• Mischluft
 • Nina Kraviz
-• Rove Ranger"		0	0	0	0	2	1	0	0	1	2
-SHDW												
-UR Trax												
-X-Alox												
+• Rove Ranger
+• SESH"		0	0	0	0	2	1	0	0	1	0	0	2		
+Skone			1	1	0	0	0	0	0	0	0	0	0	0		
+Le Wansky			1	0	1	0	0	0	0	0	0	0	0	1		
+Krl Mx			0	0	0	2	1	0	0	0	0	0	0	2		
+Mon Qalamari			0	0	0	0	0	0	1	0	0	1	0	1		
+Nick Curly			0	0	0	0	0	0	0	0	0	1	0	1		
+Holy Priest	• Nico Moreno	Hardtechno	0	0	0	3	0	0	0	0	0	0	0	1		
+PointKom		Tribe	1	1	0	0	0	0	0	0	0	0	0	1		
+Gehlektek			3	1	0	0	0	0	0	0	0	0	0	3		
+Status Zero		Groove	0	0	1	0	0	0	0	1	0	0	0	1		
+HiTMiLØW		Bounce	0	0	0	0	1	2	1	0	0	0	0	1		
+George radsport		Bounce	0	0	0	0	1	2	1	0	0	0	0	1		
+Amygdala		Tribe	1	1	0	0	0	0	0	0	0	0	0	1		
+Dj arne L II		Tribe	2	1	0	0	1	0	0	0	1	0	0	1		
+Jeff Mills		Groove	0	0	0	0	0	0	1	1	1	0	0	2		
+Part Time Killer		Trance	0	0	0	0	2	1	0	0	0	0	0	1		
+sevenum six		Trance	3	2	0	0	0	0	0	0	0	0	0	1		
+Enko		Trance	3	2	0	0	0	0	0	0	0	0	0	1		
+SESH	"testpress
+Rove Ranger
+David Lohlein
+Adrian Mills
+Odymel"	Bounce	0	0	0	0	1	2	1	0	0	0	0	1		
+Stranger		Dark	0	0	0	0	0	0	0	1	1	0	0	0		
+Vladimir Dubyshkin		Trance	0	0	0	0	1	0	1	0	0	0	0	2		
+Per Hammar		House	0	0	0	0	0	0	0	1	0	1	0	1		
+The Quest		Trance	0	0	0	0	3	0	0	0	0	0	0	1		
+Wigbert	Juheun	Dark	0	0	0	0	0	0	0	0	2	0	0	0		
+Juheun	Wigbert	Dark	0	0	0	0	1	0	0	0	2	0	0	0		
+Mylo		House	0	0	0	0	0	0	0	0	0	1	0	1		
+Purple Disco Machine		Funk	0	0	0	0	0	0	0	0	0	1	1	1		
+Crazy P		Funk	0	0	0	0	0	0	0	0	0	1	1	1		
+Herr Krank		Funk	0	0	0	0	0	0	0	0	0	1	1	1		
+MAURER		House	0	0	0	0	0	0	1	1	1	0	0	1		
+D.dan		Groove	0	0	0	0	0	0	1	0	1	0	0	1		
+Dionigi		Groove	0	0	0	0	0	0	0	0	0	0	0	1		
+Alt8	"Teletech
+Sara Landry"	Trance	0	0	0	1	2	1	0	0	0	0	0	0		
+Eskha	DJ Caline	Hard trance	0	0	0	1	1	1	0	0	0	0	0	0		
+DJ Caline	Eskha	Hard trance	0	0	0	1	1	1	0	0	0	0	0	0		
+MRD	"• Narciss
+• TDJ"	Trance	0	0	0	0	1	0	0	0	1	0	0	3		
+TDJ	"• MRD
+• DJ Heartstring"	Trance	0	0	0	0	3	0	0	0	0	0	0	1		
+DJ Heartstring	"• Funk Tribu
+• TDJ
+• Narciss"	Trance														
+MALUGI	• Marlon Hoffstadt	Trance														
+Jaess		Trance														
+Janis Zielenski		Trance														
+Upper90		Trance														
+Testpress	• SESH	Trance														
+Grand V		Trance														
+LB aka LABAT		Trance														
+Datsko		Trance														
+Maurer																
+Pegassi		Trance														
+Siimon		Trance														
+Luka		Trance														
+Panteros 666		Trance														
+DJ Traytex		Trance														
+Luzkan		Trance														
+Droplex																
+Andreew																
+Dubfire	• Julian Jeweil															
+Mateo!																
+Christian Craken																
+Julian Jeweil	• Dubfire															
+Sam Paganini	• Boris Brejcha															
+Boris Brejcha	"• Sam Paganini
+• Ann Clue"															
+Dusty Kid																
+Ana Schneider																
+Hadone																
+Luigi Madonna																
+Theus Mago																
+Popof																
+Kalkbrenner	• Pig&Dan															
+Acid Arab																
+Ann Clue	• Boris Brejcha															
+Loco & Jam																
+Pig&Dan	• Kalkbrenner															
+Chlär																
+Alpha Tracks																
+Alarico																
+Kuss																
+Mac Declos																
+SHDW																
+u.r.trax																
+X-Alox																
 Nina Kraviz	"• David Löhlein
-• Indira Paganotto"											
-Mor Elian												
-Sina XX												
-Zbrah												
-Aadja												
-D.Dan												
-Phase O'Matic												
-Dubyshkin												
+• Indira Paganotto"															
+Mor Elian																
+Sina XX																
+Zbrah																
+Aadja																
+Dubyshkin																
 Astrix	"• Vini Vici
 • Ace Ventura
-• Rising Dust"											
-Ace Ventura	• Astrix											
-Vini Vici	• Astrix											
-Psysex												
-Vegas												
-Rising Dust	• Astrix											
-Goasia												
-Infected Mushroom												
-Skone			1	1	0	0	0	0	0	0	0	0
-Le Wansky			1	0	1	0	0	0	0	0	0	1
-Krl MX			0	0	0	2	1	0	0	0	0	2
-Mon Qalamari												
-Boards of Canada												
-Ponky												
-Nick Curly												
-Robert Hood												
-2000 and One												
-Crazy P												
-Curbi												
-PointKom												
-Ling Ling												
-Gehlektek			3	1	0	0	0	0	0	0	0	3
-Raresh Rush												
-Status Zero												
-Moving Still												
-Paula Tape												
-Colin Benders												
-Dionigi												
-Dr Rubinstein												
-UFO95												
-Lacchesi												
-Umbraid												
-Indira Paganotto	• Nina Kraviz											
-Wasserman												
-Randomer												
-Hi-Gate												
-Wooka												
-Inland Knights												
-Mochakk												
-Rafael												
-Man/Ipulate												
-Sam Quealy												
-Citizen Kain												
-Ilija Djokovic												
-Anyma												
-Chris Avantgarde												
+• Rising Dust
+• Infected Mushroom"															
+Ace Ventura	• Astrix															
+Vini Vici	"• Astrix
+• Infected Mushroom"															
+Psysex																
+Vegas																
+Rising Dust	• Astrix															
+Goasia																
+Infected Mushroom	"• Astrix
+• Vini Vici"															
+Boards of Canada																
+Ponky																
+Robert Hood																
+2000 and One																
+Crazy P																
+Curbi																
+Ling Ling																
+Raresh Rush																
+Moving Still																
+Paula Tape																
+Colin Benders																
+Dionigi																
+Dr Rubinstein																
+UFO95																
+Lacchesi	• Umbraid															
+Umbraid	• Lacchesi															
+Indira Paganotto	• Nina Kraviz															
+Wasserman																
+Randomer																
+Hi-Gate																
+Wooka																
+Inland Knights																
+Mochakk																
+Rafael																
+Man/Ipulate																
+Sam Quealy																
+Citizen Kain																
+Ilija Djokovic																
+Anyma	• Chris Avantgarde															
+Chris Avantgarde	• Anyma															
 Nico Moreno	"• Sara Landry
-• Holy Priest"											
-Holy Priest	• Nico Moreno	Hardtechno	0	0	0	3	0	0	0	0	0	1
-Shlømo	• Sara Landry											
+• Holy Priest"															
+Shlømo	• Sara Landry															
 Sara Landry	"• Nico Moreno
-• Shlømo"											
-Creeds												
-Basswell												
-Lily Palmer												
-Teletech												
+• Shlømo
+Alt8"															
+Creeds																
+Basswell																
+Lily Palmer																
+Teletech	Alt8															
 `;
 /* ===== FIN DES DONNÉES ===== */
 
-const NC="Non classé",NS="http://www.w3.org/2000/svg",W=4200,H=3000,R=46,MG=18,GAP=58;
-const PAL=["#3b6fd8","#d6453a","#e6b33e","#7c5cbf","#4d9e6d","#d9733c","#c95f8a","#5a8fa8"];
+const NC="Non classé",NS="http://www.w3.org/2000/svg",R=46,MG=18,GAP=58,RHO=92,PAD=26,FS=60;
+// Une couleur par jauge (dans l’ordre des colonnes du tableau)
+const PAL=["#d9733c","#b8d43a","#7c5cbf","#d6453a","#3b6fd8","#f27fa6","#e6b33e","#7fb7c9","#8e84a8","#4d9e6d","#c04bd1"];
 const $=id=>document.getElementById(id);
 const mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -349,93 +388,125 @@ function parseTSV(t){const rows=[];let r=[],c="",q=false;
  if(c!==""||r.length){r.push(c);rows.push(r)}return rows}
 const rows=parseTSV(TSV.trim());
 const hi=rows.findIndex(r=>norm(r[0]||"")==="artiste");
-const CATS=rows[hi].slice(3,12).map(s=>s.trim());
+const head=rows[hi].map(s=>s.trim());
+let ni=head.findIndex(s=>norm(s).startsWith("note globale"));if(ni<0)ni=head.length;
+const CATS=head.slice(3,ni);
 const num=v=>v===undefined||v.trim()===""?null:Math.min(3,Math.max(0,parseFloat(v.replace(",","."))||0));
-const DATA=rows.slice(hi+1).filter(r=>(r[0]||"").trim()).map(r=>{
- const sc=r.slice(3,12).map(num);
+const si=head.findIndex(s=>{const k=norm(s);return k.includes("lien")&&k.includes("spotify")});
+const RAW=rows.slice(hi+1).filter(r=>(r[0]||"").trim()).map(r=>{
+ const sc=CATS.map((_,i)=>num(r[3+i]));
  return{n:r[0].trim(),links:(r[1]||"").split(/\n|•/).map(s=>s.trim()).filter(Boolean),
-  gen:(r[2]||"").split(/[,;\/+]/).map(s=>s.trim()).filter(Boolean),sc,rated:sc.some(v=>v!==null),note:num(r[12]||"")}});
+  gen:(r[2]||"").split(/[,;\/+]/).map(s=>s.trim()).filter(Boolean),sc,note:num(r[ni]),sp:si>=0?(r[si]||"").trim():""}});
+/* Si un artiste est écrit deux fois (même nom, majuscules ou accents près), les lignes sont fusionnées */
+const DATA=[],seenN=new Map();
+RAW.forEach(a=>{const k=norm(a.n),m=seenN.get(k);
+ if(!m){seenN.set(k,a);DATA.push(a);return}
+ m.links=[...new Set([...m.links,...a.links])];m.gen=[...new Set([...m.gen,...a.gen])];
+ m.sc=m.sc.map((v,i)=>v!==null?v:a.sc[i]);if(m.note===null)m.note=a.note;m.sp=m.sp||a.sp});
+DATA.forEach(a=>a.rated=a.sc.some(v=>v>0));
 
-/* Genres, couleurs et liens de collaboration */
-const gname={};
-DATA.forEach(a=>{a.g=[];a.gen.forEach(x=>{const k=x.toLowerCase();gname[k]=gname[k]||x;if(!a.g.includes(gname[k]))a.g.push(gname[k])});if(!a.g.length)a.g=[NC]});
-const named=[...new Set(DATA.flatMap(a=>a.g))].filter(g=>g!==NC);
-const GC={};named.forEach((g,i)=>GC[g]=PAL[i%PAL.length]);GC[NC]="#7d756d";
-const GL=[...named,...(DATA.some(a=>a.g[0]===NC)?[NC]:[])];
+/* Jauges = styles : chaque artiste appartient aux styles dont la jauge est > 0 */
+const GC={};CATS.forEach((c,i)=>GC[c]=PAL[i%PAL.length]);GC[NC]="#7d756d";
+DATA.forEach(a=>{
+ a.cats=CATS.map((c,i)=>[c,a.sc[i]||0]).filter(x=>x[1]>0).sort((p,q)=>q[1]-p[1]);
+ a.g=a.cats.length?a.cats.map(x=>x[0]):[NC];
+ a.key=a.cats.map(x=>x[0]).sort().join("|");
+});
+const GL=[...CATS.filter(c=>DATA.some(a=>a.g.includes(c))),...(DATA.some(a=>a.g[0]===NC)?[NC]:[])];
+const ZC=GL.filter(c=>c!==NC);
+
+/* Relations entre artistes (tolérant : accents, majuscules, noms collés dans une même cellule) */
 const byN=new Map(DATA.map(a=>[norm(a.n),a])),seen=new Set(),LINKS=[];
+const keys=[...byN.keys()].sort((p,q)=>q.length-p.length);
+const found=x=>{const k=norm(x);if(byN.has(k))return[byN.get(k)];let s=" "+k+" ";const o=[];
+ keys.forEach(n=>{const t=" "+n+" ";if(s.includes(t)){o.push(byN.get(n));s=s.replace(t," ")}});return o};
 DATA.forEach(a=>a.co=[]);
-DATA.forEach(a=>a.links.forEach(x=>{const b=byN.get(norm(x));
- if(!b){console.warn("Artiste inconnu :",x,"(associé à "+a.n+")");return}
- if(b===a)return;const k=[a.n,b.n].sort().join("|");if(!seen.has(k)){seen.add(k);LINKS.push({a,b})}}));
+DATA.forEach(a=>a.links.forEach(x=>{const f=found(x);
+ if(!f.length)console.warn("Artiste inconnu :",x,"(associé à "+a.n+")");
+ f.forEach(b=>{if(b===a)return;const k=[a.n,b.n].sort().join("|");if(!seen.has(k)){seen.add(k);LINKS.push({a,b})}})}));
 LINKS.forEach(l=>{l.a.co.push(l.b);l.b.co.push(l.a)});
 
-/* Mise en page : genres bien espacés, bulles jamais collées */
+/* Mise en page : styles en anneau, artistes placés selon leurs jauges */
 let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
-const C={};named.forEach((g,i)=>{const t=-Math.PI/2+i*2*Math.PI/named.length;C[g]=[W/2+Math.cos(t)*1650,H/2+Math.sin(t)*1150]});C[NC]=[W/2,H/2];
+const W=Math.round(Math.max(3400,4200*Math.sqrt(DATA.length/128)*1.3)),H=Math.round(W*.715);
+const C={};ZC.forEach((g,i)=>{const t=-Math.PI/2+i*2*Math.PI/ZC.length;C[g]=[W/2+Math.cos(t)*W*.39,H/2+Math.sin(t)*H*.38]});C[NC]=[W/2,H/2];
 DATA.forEach(a=>{
  a.lines=a.n.length>10&&a.n.includes(" ")?(()=>{const w=a.n.split(" "),m=Math.ceil(w.length/2);return[w.slice(0,m).join(" "),w.slice(m).join(" ")]})():[a.n];
  a.r=R;
  a.fs=Math.min(12,72/(Math.max(...a.lines.map(l=>l.length))*.62));
- a.tx=a.g.reduce((s,c)=>s+C[c][0],0)/a.g.length;
- a.ty=a.g.reduce((s,c)=>s+C[c][1],0)/a.g.length;
+ const tot=a.cats.reduce((s,x)=>s+x[1],0);
+ a.tx=tot?a.cats.reduce((s,x)=>s+x[1]*C[x[0]][0],0)/tot:C[NC][0];
+ a.ty=tot?a.cats.reduce((s,x)=>s+x[1]*C[x[0]][1],0)/tot:C[NC][1];
  a.x=a.tx+(rnd()-.5)*380;
  a.y=a.ty+(rnd()-.5)*380;
 });
-
-const minDist=R+R+GAP;
+/* Deux bulles de profils différents restent assez loin pour qu’aucune zone ne touche une bulle étrangère */
+const minDist=R+R+GAP,minDiff=RHO+R+PAD;
+const need=(a,b)=>a.key===b.key?minDist:Math.max(minDist,minDiff);
 for(let it=0;it<650;it++){
  DATA.forEach(a=>{const gk=a.co.length?.0022:.011;a.x+=(a.tx-a.x)*gk;a.y+=(a.ty-a.y)*gk});
  LINKS.forEach(({a,b})=>{
-  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,t=minDist+40;
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,t=minDiff+30;
   if(d>t){const f=(d-t)/d*.18;a.x+=dx*f;a.y+=dy*f;b.x-=dx*f;b.y-=dy*f}
  });
  for(let i=0;i<DATA.length;i++)for(let j=i+1;j<DATA.length;j++){
-  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
-  if(d<minDist){const f=(minDist-d)/2/d;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f}
+  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,m=need(a,b);
+  if(d<m){const f=(m-d)/2/d;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f}
  }
 }
-/* Passe finale stricte pour garantir l'espace entre chaque bulle */
-for(let it=0;it<500;it++){
+for(let it=0;it<800;it++){
  let movedAny=false;
  for(let i=0;i<DATA.length;i++)for(let j=i+1;j<DATA.length;j++){
-  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
-  if(d<minDist){const f=(minDist-d)/2/d*1.05;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f;movedAny=true}
+  const a=DATA[i],b=DATA[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,m=need(a,b);
+  if(d<m){const f=(m-d)/2/d*1.05;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f;movedAny=true}
  }
  if(!movedAny)break;
 }
+{const x0=Math.min(...DATA.map(a=>a.x))-R-RHO,y0=Math.min(...DATA.map(a=>a.y))-R-RHO-120;
+ if(x0<40||y0<40){const sx=x0<40?40-x0:0,sy=y0<40?40-y0:0;DATA.forEach(a=>{a.x+=sx;a.y+=sy})}}
 
-/* Masque de découpe sous chaque bulle pour que les zones ne passent pas dessous */
-const holes=$("bubble-mask-holes");
-DATA.forEach(a=>mk("circle",{cx:a.x,cy:a.y,r:a.r+14,fill:"#000000"},holes));
-
-/* Zones organiques + labels garantis sans chevauchement avec bulles ou autres labels */
+/* Zones : une teinte par jauge, plus ou moins foncée selon la note (1 à 3), les teintes se mélangent */
+const defs=$("defs"),ALPHA=[0,.34,.6,.88];
+const lvl=v=>Math.max(1,Math.min(3,Math.round(v)));
+ZC.forEach(c=>[1,2,3].forEach(s=>{
+ const g=mk("radialGradient",{id:`rg-${CATS.indexOf(c)}-${s}`},defs);
+ mk("stop",{offset:0,"stop-color":GC[c],"stop-opacity":ALPHA[s]},g);
+ mk("stop",{offset:.5,"stop-color":GC[c],"stop-opacity":ALPHA[s]},g);
+ mk("stop",{offset:1,"stop-color":GC[c],"stop-opacity":0},g);
+}));
 const zEls={},lEls={},placedLabs=[];
-const hitsAnyBubble=(cx,cy,hw,hh)=>DATA.some(a=>
-  cx+hw>a.x-a.r-20 && cx-hw<a.x+a.r+20 && cy+hh>a.y-a.r-20 && cy-hh<a.y+a.r+20
-);
-const hitsAnyLab=(cx,cy,hw,hh)=>placedLabs.some(p=>
-  Math.abs(p.x-cx)<(p.hw+hw)+36 && Math.abs(p.y-cy)<(p.hh+hh)+24
-);
-
-GL.forEach(c=>{
- const mem=DATA.filter(a=>a.g.includes(c)),col=GC[c];
- const g=mk("g",{filter:"url(#goo)",class:"zone"},$("zones"));
- mem.forEach(a=>mk("circle",{cx:a.x+(rnd()-.5)*16,cy:a.y+(rnd()-.5)*16,r:92+rnd()*24,fill:col},g));
- zEls[c]=g;
- const cx=mem.reduce((s,a)=>s+a.x,0)/mem.length;
- const hw=Math.max(120,c.length*19),hh=36;
- let ly=Math.min(...mem.map(a=>a.y))-R-110;
- for(let step=0;step<40;step++){
-  if(!hitsAnyBubble(cx,ly,hw,hh)&&!hitsAnyLab(cx,ly,hw,hh))break;
-  ly-=44;
- }
- placedLabs.push({x:cx,y:ly,hw,hh});
- const t=mk("text",{x:cx,y:ly,fill:col,class:"lab",opacity:.95},$("labs"));
- t.textContent=c;
- lEls[c]=t;
+ZC.forEach(c=>{
+ const ci=CATS.indexOf(c),mem=DATA.filter(a=>a.g.includes(c));
+ const wrap=mk("g",{class:"zone"},$("zones"));wrap.style.mixBlendMode="screen";
+ const base=mk("g",{filter:"url(#goo)"},wrap),halo=mk("g",{},wrap);
+ mem.forEach(a=>{
+  mk("circle",{cx:a.x,cy:a.y,r:RHO-rnd()*8,fill:GC[c]},base);
+  mk("circle",{cx:a.x,cy:a.y,r:RHO,fill:`url(#rg-${ci}-${lvl(a.sc[ci])})`},halo);
+ });
+ zEls[c]=wrap;
 });
 
-/* Traits de collaboration (épais, façon encre, contournant les bulles) */
+/* Noms des styles : toujours placés dans un espace libre, sans toucher une bulle ni un autre nom */
+const lbox=(c)=>({hw:c.length*FS*.34+26,hh:FS*.5+14});
+const hitsBubble=(cx,cy,hw,hh)=>DATA.some(a=>{const dx=Math.max(Math.abs(a.x-cx)-hw,0),dy=Math.max(Math.abs(a.y-cy)-hh,0);return dx*dx+dy*dy<(R+34)**2});
+const hitsLab=(cx,cy,hw,hh)=>placedLabs.some(p=>Math.abs(p.x-cx)<p.hw+hw+30&&Math.abs(p.y-cy)<p.hh+hh+24);
+ZC.forEach(c=>{
+ const mem=DATA.filter(a=>a.g.includes(c)),{hw,hh}=lbox(c);
+ const ax=mem.reduce((s,a)=>s+a.x,0)/mem.length,ay=Math.min(...mem.map(a=>a.y))-RHO-hh-10;
+ const cand=[];
+ for(let dx=-1800;dx<=1800;dx+=40)for(let dy=-1400;dy<=1400;dy+=40){
+  const cx=ax+dx,cy=ay+dy;
+  if(cx-hw<20||cx+hw>W-20||cy-hh<20||cy+hh>H-20)continue;
+  cand.push([Math.hypot(dx,dy)+(dy>0?160:0),cx,cy]);
+ }
+ cand.sort((p,q)=>p[0]-q[0]);
+ const pick=cand.find(p=>!hitsBubble(p[1],p[2],hw,hh)&&!hitsLab(p[1],p[2],hw,hh))||cand[0];
+ placedLabs.push({x:pick[1],y:pick[2],hw,hh});
+ const t=mk("text",{x:pick[1],y:pick[2],fill:GC[c],class:"lab","dominant-baseline":"central",opacity:.95},$("labs"));
+ t.textContent=c;lEls[c]=t;
+});
+
+/* Traits de relation (fins, contournant les bulles) */
 const dseg=(p,q,c)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L2=dx*dx+dy*dy||1;let t=((c.x-p[0])*dx+(c.y-p[1])*dy)/L2;t=Math.max(0,Math.min(1,t));return[Math.hypot(p[0]+t*dx-c.x,p[1]+t*dy-c.y),t]};
 const blockers=(p,q,a,b)=>DATA.filter(c=>c!==a&&c!==b&&dseg(p,q,c)[0]<R+MG).sort((u,v)=>dseg(p,q,u)[1]-dseg(p,q,v)[1]);
 const unit=(p,q)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[0]-p[0])/d,(q[1]-p[1])/d]};
@@ -461,13 +532,13 @@ function route(a,b){
 }
 LINKS.forEach(l=>{l.pts=route(l.a,l.b);l.el=mk("path",{d:"M"+l.pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" L")},$("links"))});
 
-/* Bulles artistes : style riso mat avec contour crème, anneau couleur du genre, nom centré dedans */
+/* Bulles artistes : contour crème, anneau de la couleur du style dominant, nom centré dedans */
 DATA.forEach(a=>{
  const col=GC[a.g[0]];
  const g=mk("g",{class:"bub",transform:`translate(${a.x},${a.y})`,tabindex:0,role:"button","aria-label":a.n},$("bubs"));
  mk("circle",{r:a.r,fill:"#1a171d",stroke:"#f4efe6","stroke-width":3},g);
  mk("circle",{r:a.r-5,fill:"none",stroke:col,"stroke-width":3.2},g);
- a.g.slice(1).forEach((c,i)=>{const ang=Math.PI*.75+i*.55;mk("circle",{cx:Math.cos(ang)*a.r,cy:Math.sin(ang)*a.r,r:6,fill:GC[c],stroke:"#121014","stroke-width":1.8},g)});
+ if(a.rated)a.g.slice(1,4).forEach((c,i)=>{const ang=Math.PI*.75+i*.55;mk("circle",{cx:Math.cos(ang)*a.r,cy:Math.sin(ang)*a.r,r:6,fill:GC[c],stroke:"#121014","stroke-width":1.8},g)});
  const t=mk("text",{},g);t.style.fontSize=a.fs+"px";
  a.lines.forEach((l,i)=>{const s=mk("tspan",{x:0,dy:i?14:(a.lines.length>1?-2:4)},t);s.textContent=l});
  g.addEventListener("click",()=>{if(!moved)select(a)});
@@ -514,16 +585,23 @@ function select(a){
  DATA.forEach(b=>b.el.firstChild.setAttribute("stroke-width",b===a?5:3));
  LINKS.forEach(l=>l.el.classList.toggle("hl",l.a===a||l.b===a));
  $("cn").textContent=a.n;
- $("ct").innerHTML="";a.g.forEach(c=>{const s=el("span","tag");s.style.background=GC[c];s.textContent=c;$("ct").appendChild(s)});
+ $("ct").innerHTML="";
+ a.gen.filter(x=>!CATS.some(c=>norm(c)===norm(x))).forEach(x=>{const s=el("span","tag");s.style.cssText="background:transparent;border:1.5px solid var(--ink);color:var(--ink)";s.textContent=x;$("ct").appendChild(s)});
+ (a.cats.length?a.cats.map(x=>x[0]):[]).forEach(c=>{const s=el("span","tag");s.style.background=GC[c];s.textContent=c;$("ct").appendChild(s)});
+ const sp=$("sp");sp.innerHTML="";
+ const okSp=/^https:\/\/(open\.)?spotify\.com\//i.test(a.sp);
+ const lk=el("a","spbtn"+(okSp?"":" alt"));lk.href=okSp?a.sp:"https://open.spotify.com/search/"+encodeURIComponent(a.n);lk.target="_blank";lk.rel="noopener noreferrer";
+ lk.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M6 9.4c4-1.2 8.6-.9 12 1.1M6.8 12.9c3.3-.9 7-.6 10 1.1M7.7 16.1c2.6-.6 5.4-.4 7.8.8" stroke="#121014" stroke-width="1.9" fill="none" stroke-linecap="round"/></svg>'+(okSp?"Écouter sur Spotify":"Chercher sur Spotify");
+ sp.appendChild(lk);
  const cs=$("cs");cs.innerHTML="";
  if(a.note!==null){const s=el("div","stars",[1,2,3].map(i=>`<span class="${a.note>=i?"":"o"}">★</span>`).join("")+`<small>${a.note}/3</small>`);s.setAttribute("aria-label","Note globale : "+a.note+" sur 3");cs.appendChild(s)}
  if(a.rated)CATS.forEach((c,i)=>{const v=a.sc[i]||0,r=el("div","g");
   const n=el("span");n.textContent=c;const sg=el("div","seg",[1,2,3].map(k=>`<i class="${v>=k?"f":""}"></i>`).join(""));
-  sg.style.setProperty("--gc",GC[a.g[0]]);sg.setAttribute("aria-label",c+" : "+v+" sur 3");r.append(n,sg);cs.appendChild(r)});
+  sg.style.setProperty("--gc",GC[c]);sg.setAttribute("aria-label",c+" : "+v+" sur 3");r.append(n,sg);cs.appendChild(r)});
  else if(a.note===null)cs.appendChild(el("p","","Pas encore noté."));
  $("cr").innerHTML="";
  a.co.forEach(b=>{const bt=el("button");bt.textContent=b.n;bt.onclick=()=>go(b);$("cr").appendChild(bt)});
- $("ch").textContent=a.co.length?"Collaborations":"Aucune collaboration repérée";
+ $("ch").textContent=a.co.length?"Relations":"Aucune relation repérée";
  $("card").classList.add("show");$("hint").style.opacity=0;
 }
 function closeCard(){
@@ -543,7 +621,7 @@ GL.forEach(c=>{const b=el("button","chip");b.style.setProperty("--c",GC[c]);b.te
 function refresh(){
  all.classList.toggle("on",!act.size);
  chips.querySelectorAll("[data-c]").forEach(b=>{const on=act.has(b.dataset.c);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
- GL.forEach(c=>{const on=!act.size||act.has(c);zEls[c].style.opacity=on?1:.06;lEls[c].style.visibility=on?"visible":"hidden"});
+ ZC.forEach(c=>{const on=!act.size||act.has(c);zEls[c].style.opacity=on?1:.06;lEls[c].style.visibility=on?"visible":"hidden"});
  DATA.forEach(a=>{const ok=!act.size||a.g.some(c=>act.has(c)),m=!query||norm(a.n).includes(query);
   a.vis=ok&&m;a.el.style.opacity=a.vis?1:.1;a.el.style.pointerEvents=ok?"auto":"none"});
  LINKS.forEach(l=>l.el.style.opacity=l.a.vis&&l.b.vis?1:.05);
@@ -559,6 +637,7 @@ q.addEventListener("keydown",e=>{if(e.key==="Enter"){const m=matches();if(m.leng
 document.addEventListener("click",e=>{if(!e.target.closest(".sw"))res.hidden=true});
 
 fit();refresh();setTimeout(()=>$("hint").style.opacity=0,7000);
+
 </script>
 </body>
 </html>
